@@ -512,7 +512,8 @@
     },
     "Retry Handler": {
       "main": [
-        [{ "node": "Log Progress", "type": "main", "index": 0 }]
+        [{ "node": "Log Progress", "type": "main", "index": 0 }],
+        [{ "node": "Mark Tool Failed", "type": "main", "index": 0 }]
       ]
     },
     "Log Progress": {
@@ -525,7 +526,7 @@
         [{ "node": "Split in Batches", "type": "main", "index": 0 }]
       ]
     },
-    "Update Tool Error": {
+    "Mark Tool Failed": {
       "main": [
         [{ "node": "Split in Batches", "type": "main", "index": 0 }]
       ]

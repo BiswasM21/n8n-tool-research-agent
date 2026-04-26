@@ -26,7 +26,6 @@ const REQUIRED_FIELDS = [
   'name',
   'nodes',
   'connections',
-  'active',
   'settings'
 ];
 
