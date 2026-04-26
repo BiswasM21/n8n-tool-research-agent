@@ -1,0 +1,240 @@
+{
+  "name": "Tool Research Sub-Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "values": {
+          "json": {
+            "toolName": "={{ $json.Tool }}"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [0, 300],
+      "id": "input-set",
+      "name": "Set Tool Data"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID_HERE",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [200, 300],
+      "id": "read-sheet",
+      "name": "Read Sheet"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "sonar",
+          "mode": "list"
+        },
+        "messages": {
+          "message": [
+            {
+              "role": "user",
+              "content": "=Research the tool: {{ $('Set Tool Data').item.json.toolName }}. Provide a summary of its key features, pricing, and recent updates."
+            }
+          ]
+        },
+        "options": {
+          "maxTokens": 1000,
+          "temperature": 0.3,
+          "timeout": 30000
+        }
+      },
+      "type": "n8n-nodes-base.perplexityNode",
+      "typeVersion": 1.2,
+      "position": [400, 300],
+      "id": "research-node",
+      "name": "Research Tool"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "jsCode": "// Pass through with context\nconst item = $input.item.json;\nreturn [{ json: { ...item, research: $json.choices[0].message.content } }];"
+        }
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [600, 300],
+      "id": "pass-research",
+      "name": "Pass Research Context"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "openrouter/lightning-js/4o-mini",
+          "mode": "list"
+        },
+        "messages": {
+          "message": [
+            {
+              "role": "user",
+              "content": "=Analyze this tool: {{ $('Set Tool Data').item.json.toolName }}.\n\nResearch findings: {{ $json.research }}\n\nProvide a structured analysis including:\n1. Key features\n2. Business use cases\n3. Integration possibilities\n4. Target industries"
+            }
+          ]
+        },
+        "options": {
+          "maxTokens": 1500,
+          "temperature": 0.4,
+          "timeout": 60000
+        }
+      },
+      "type": "@n8n-io/n8n-ai-langchain.lmChatOpenRouter",
+      "typeVersion": 2,
+      "position": [800, 300],
+      "id": "analyze-node",
+      "name": "Analyze Tool"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID_HERE",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Tool": "={{ $('Set Tool Data').item.json.toolName }}",
+            "Features": "={{ $json.features || 'Analysis complete' }}",
+            "Status": "Processed",
+            "Analysis": "={{ JSON.stringify($json) }}"
+          },
+          "matchingColumns": ["Tool"]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [1000, 300],
+      "id": "write-sheet",
+      "name": "Write Results"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.2,
+      "position": [200, 500],
+      "id": "delay-node",
+      "name": "Rate Limit Delay",
+      "resume": "timeInterval",
+      "unit": "milliseconds",
+      "amount": 500
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1.1,
+      "position": [1000, 500],
+      "id": "error-trigger",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID_HERE",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Tool": "={{ $('Set Tool Data').item.json.toolName }}",
+            "Status": "Failed",
+            "Error": "={{ $json.execution?.error?.message || 'Unknown error' }}"
+          },
+          "matchingColumns": ["Tool"]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [1200, 500],
+      "id": "error-write",
+      "name": "Mark Failed"
+    },
+    {
+      "parameters": {
+        "level": "info",
+        "outputFieldName": "log",
+        "text": "=Completed: {{ $('Set Tool Data').item.json.toolName }}"
+      },
+      "type": "n8n-nodes-base.logWriting",
+      "typeVersion": 1.1,
+      "position": [1200, 300],
+      "id": "log-success",
+      "name": "Log Success"
+    }
+  ],
+  "connections": {
+    "Set Tool Data": {
+      "main": [
+        [{ "node": "Read Sheet", "type": "main", "index": 0 }]
+      ]
+    },
+    "Read Sheet": {
+      "main": [
+        [{ "node": "Research Tool", "type": "main", "index": 0 }]
+      ]
+    },
+    "Research Tool": {
+      "main": [
+        [{ "node": "Pass Research Context", "type": "main", "index": 0 }]
+      ]
+    },
+    "Pass Research Context": {
+      "main": [
+        [{ "node": "Analyze Tool", "type": "main", "index": 0 }]
+      ]
+    },
+    "Analyze Tool": {
+      "ai_languageModel": [
+        [{ "node": "Write Results", "type": "ai_languageModel", "index": 0 }]
+      ]
+    },
+    "Write Results": {
+      "main": [
+        [{ "node": "Log Success", "type": "main", "index": 0 }]
+      ]
+    },
+    "Error Trigger": {
+      "main": [
+        [{ "node": "Mark Failed", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "timeout": 120000
+  },
+  "id": "tool-research-subworkflow"
+}

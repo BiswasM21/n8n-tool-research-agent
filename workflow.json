@@ -1,0 +1,586 @@
+{
+  "name": "Enhanced Tool Research Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "jsCode": "// Progress tracking initialization\nconst progress = {\n  startTime: new Date().toISOString(),\n  toolsProcessed: 0,\n  toolsSucceeded: 0,\n  toolsFailed: 0,\n  batchSize: 5\n};\n\n$json._progress = progress;\nreturn $input.all();"
+        }
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-200, -700],
+      "id": "progress-init",
+      "name": "Initialize Progress"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 2,
+      "position": [-400, -700],
+      "id": "manual-trigger",
+      "name": "Manual Trigger"
+    },
+    {
+      "parameters": {
+        "level": "info",
+        "outputFieldName": "log",
+        "text": "=Workflow started - Initializing tool research process"
+      },
+      "type": "n8n-nodes-base.logWriting",
+      "typeVersion": 1.1,
+      "position": [-600, -700],
+      "id": "log-start",
+      "name": "Log Start"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID_HERE",
+          "mode": "list",
+          "cachedResultName": "Research"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "Status",
+              "lookupValue": "Ready"
+            }
+          ]
+        },
+        "options": {
+          "continueOnEmptyOutput": true
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [-100, -700],
+      "id": "get-tools",
+      "name": "Get Tools",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_CREDENTIALS_ID",
+          "name": "Google Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "batchSize": 5,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [100, -700],
+      "id": "split-batches",
+      "name": "Split in Batches"
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID_HERE",
+          "mode": "list",
+          "cachedResultName": "Research"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [-100, -400],
+      "id": "get-tool-details",
+      "name": "Get Tool Details",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_CREDENTIALS_ID",
+          "name": "Google Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "sonar",
+          "mode": "list"
+        },
+        "messages": {
+          "message": [
+            {
+              "role": "user",
+              "content": "=Do research to find features about this tool: {{ $json.Tool }}. Return a concise summary of the main features, capabilities, and any recent updates."
+            }
+          ]
+        },
+        "options": {
+          "maxTokens": 1000,
+          "temperature": 0.3,
+          "timeout": 30000
+        }
+      },
+      "type": "n8n-nodes-base.perplexityNode",
+      "typeVersion": 1.2,
+      "position": [100, -400],
+      "id": "perplexity-research",
+      "name": "Perplexity Research",
+      "credentials": {
+        "perplexityApi": {
+          "id": "YOUR_PERPLEXITY_CREDENTIALS_ID",
+          "name": "Perplexity API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "use"
+      },
+      "type": "n8n-nodes-base.remember",
+      "typeVersion": 1,
+      "position": [250, -400],
+      "id": "remember-context",
+      "name": "Remember Context"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "openrouter/lightning-js/4o-mini",
+          "mode": "list"
+        },
+        "options": {
+          "maxTokens": 1500,
+          "temperature": 0.4,
+          "timeout": 60000
+        }
+      },
+      "type": "@n8n-io/n8n-ai-langchain.lmChatOpenRouter",
+      "typeVersion": 2,
+      "position": [400, -400],
+      "id": "llm-analyzer",
+      "name": "LLM Analyzer",
+      "credentials": {
+        "openRouterApi": {
+          "id": "YOUR_OPENROUTER_CREDENTIALS_ID",
+          "name": "OpenRouter API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "jsonSchema",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"features\": {\n      \"type\": \"array\",\n      \"items\": { \"type\": \"string\" },\n      \"description\": \"List of key features and capabilities\"\n    },\n    \"analysis\": {\n      \"type\": \"object\",\n      \"properties\": {\n        \"businessUseCases\": {\n          \"type\": \"array\",\n          \"items\": { \"type\": \"string\" }\n        },\n        \"industries\": {\n          \"type\": \"array\",\n          \"items\": { \"type\": \"string\" }\n        },\n        \"integrationIdeas\": {\n          \"type\": \"array\",\n          \"items\": { \"type\": \"string\" }\n        },\n        \"roiPotential\": {\n          \"type\": \"string\",\n          \"enum\": [\"High\", \"Medium\", \"Low\"]\n        }\n      },\n      \"required\": [\"businessUseCases\", \"industries\"]\n    }\n  },\n  \"required\": [\"features\", \"analysis\"]\n}"
+      },
+      "type": "@n8n-io/n8n-ai-langchain.outputParserStructured",
+      "typeVersion": 2,
+      "position": [550, -400],
+      "id": "structured-output",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "={\n  \"features\": \"A concise paragraph summarizing the core features.\",\n  \"analysis\": \"Business use cases and integration ideas.\"\n}"
+      },
+      "type": "@n8n-io/n8n-ai-langchain.outputParserFallback",
+      "typeVersion": 2,
+      "position": [550, -200],
+      "id": "fallback-parser",
+      "name": "Fallback Output Parser"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "jsCode": "// Retry logic with exponential backoff\nconst item = $json;\nconst maxRetries = 3;\nconst baseDelay = 1000;\n\n// Check if this is a retry\nif (item._retryCount === undefined) {\n  item._retryCount = 0;\n}\n\n// Simulate retry logic\nif (item.error && item._retryCount < maxRetries) {\n  item._retryCount++;\n  item._nextRetry = Date.now() + (baseDelay * Math.pow(2, item._retryCount));\n  throw new Error(`Retry ${item._retryCount}/${maxRetries}: ${item.error}`);\n}\n\nreturn [{json: item}];"
+        }
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [700, -400],
+      "id": "retry-handler",
+      "name": "Retry Handler"
+    },
+    {
+      "parameters": {
+        "level": "info",
+        "outputFieldName": "log",
+        "text": "=={{ $json.Tool }} - Analysis complete"
+      },
+      "type": "n8n-nodes-base.logWriting",
+      "typeVersion": 1.1,
+      "position": [850, -400],
+      "id": "log-progress",
+      "name": "Log Progress"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID_HERE",
+          "mode": "list",
+          "cachedResultName": "Research"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Tool": "={{ $('Get Tool Details').item.json.Tool }}",
+            "Features": "={{ $json.features ? $json.features.join('\\n') : $json.output?.Features || '' }}",
+            "Status": "Processed",
+            "Analysis": "={{ $json.analysis ? JSON.stringify($json.analysis) : $json.output?.Analysis || '' }}"
+          },
+          "matchingColumns": ["Tool"],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "continueOnFailure": true
+        }
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [1000, -400],
+      "id": "update-tool",
+      "name": "Update Tool",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_CREDENTIALS_ID",
+          "name": "Google Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID_HERE",
+          "mode": "list",
+          "cachedResultName": "Research"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Tool": "={{ $('Get Tool Details').item.json.Tool }}",
+            "Status": "Failed",
+            "Error": "={{ $json.error?.message || $json.message || 'Unknown error' }}"
+          },
+          "matchingColumns": ["Tool"],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [1000, -200],
+      "id": "update-tool-error",
+      "name": "Mark Tool Failed",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_CREDENTIALS_ID",
+          "name": "Google Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "jsCode": "// Generate summary report\nconst results = $input.all();\nconst summary = {\n  completedAt: new Date().toISOString(),\n  totalProcessed: results.length,\n  succeeded: results.filter(r => r.json.Status === 'Processed').length,\n  failed: results.filter(r => r.json.Status === 'Failed').length,\n  tools: results.map(r => ({\n    tool: r.json.Tool,\n    status: r.json.Status,\n    error: r.json.Error\n  }))\n};\n\nreturn [{json: summary}];"
+        }
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1200, -400],
+      "id": "generate-summary",
+      "name": "Generate Summary"
+    },
+    {
+      "parameters": {
+        "level": "info",
+        "outputFieldName": "log",
+        "text": "=={{ $json.summary.succeeded }} succeeded, {{ $json.summary.failed }} failed"
+      },
+      "type": "n8n-nodes-base.logWriting",
+      "typeVersion": 1.1,
+      "position": [1400, -400],
+      "id": "log-summary",
+      "name": "Log Summary"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [1400, -600],
+      "id": "append-summary",
+      "name": "Append Summary to Sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_CREDENTIALS_ID",
+          "name": "Google Sheets"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "to": "={{ $env.NOTIFICATION_EMAIL }}",
+        "subject": "=Tool Research Complete: {{ $json.summary.succeeded }} succeeded, {{ $json.summary.failed }} failed",
+        "body": "=## Tool Research Summary\n\n**Completed:** {{ $json.summary.completedAt }}\n**Total Processed:** {{ $json.summary.totalProcessed }}\n**Succeeded:** {{ $json.summary.succeeded }}\n**Failed:** {{ $json.summary.failed }}\n\n### Tools Processed:\n{{ $json.summary.tools.map(t => `- ${t.tool}: ${t.status}`).join('\\n') }}",
+        "options": {
+          "fromEmail": "noreply@example.com",
+          "fromName": "n8n Tool Research"
+        }
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [1400, -200],
+      "id": "email-notification",
+      "name": "Send Email Notification",
+      "credentials": {
+        "smtp": {
+          "id": "YOUR_SMTP_CREDENTIALS_ID",
+          "name": "SMTP"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "webhookUrl": "={{ $env.SLACK_WEBHOOK_URL }}",
+        "text": "=*Tool Research Complete*\n:white_check_mark: *{{ $json.summary.succeeded }}* succeeded\n:x: *{{ $json.summary.failed }}* failed\n:arrow_right: Total: {{ $json.summary.totalProcessed }} tools"
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [1400, 0],
+      "id": "slack-notification",
+      "name": "Slack Notification",
+      "credentials": {
+        "slackApi": {
+          "id": "YOUR_SLACK_CREDENTIALS_ID",
+          "name": "Slack API"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.2,
+      "position": [300, -600],
+      "id": "rate-limit-delay",
+      "name": "Rate Limit Delay",
+      "resume": "timeInterval",
+      "unit": "milliseconds",
+      "amount": 500
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1.1,
+      "position": [1200, 200],
+      "id": "error-trigger",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "level": "error",
+        "outputFieldName": "log",
+        "text": "=Workflow error: {{ $json.execution?.error?.message || 'Unknown error' }}"
+      },
+      "type": "n8n-nodes-base.logWriting",
+      "typeVersion": 1.1,
+      "position": [1400, 200],
+      "id": "log-error",
+      "name": "Log Error"
+    },
+    {
+      "parameters": {
+        "webhookUrl": "={{ $env.SLACK_WEBHOOK_URL }}",
+        "text": "=:warning: *Tool Research Workflow Failed*\nError: {{ $json.execution?.error?.message }}"
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [1600, 200],
+      "id": "error-slack",
+      "name": "Error Slack Notification",
+      "credentials": {
+        "slackApi": {
+          "id": "YOUR_SLACK_CREDENTIALS_ID",
+          "name": "Slack API"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [{ "node": "Log Start", "type": "main", "index": 0 }]
+      ]
+    },
+    "Log Start": {
+      "main": [
+        [{ "node": "Initialize Progress", "type": "main", "index": 0 }]
+      ]
+    },
+    "Initialize Progress": {
+      "main": [
+        [{ "node": "Get Tools", "type": "main", "index": 0 }]
+      ]
+    },
+    "Get Tools": {
+      "main": [
+        [{ "node": "Split in Batches", "type": "main", "index": 0 }]
+      ]
+    },
+    "Split in Batches": {
+      "main": [
+        [{ "node": "Rate Limit Delay", "type": "main", "index": 0 }],
+        [{ "node": "Generate Summary", "type": "main", "index": 0 }]
+      ]
+    },
+    "Rate Limit Delay": {
+      "main": [
+        [{ "node": "Get Tool Details", "type": "main", "index": 0 }]
+      ]
+    },
+    "Get Tool Details": {
+      "main": [
+        [{ "node": "Perplexity Research", "type": "main", "index": 0 }]
+      ]
+    },
+    "Perplexity Research": {
+      "main": [
+        [{ "node": "Remember Context", "type": "main", "index": 0 }]
+      ]
+    },
+    "Remember Context": {
+      "main": [
+        [{ "node": "LLM Analyzer", "type": "main", "index": 0 }]
+      ]
+    },
+    "LLM Analyzer": {
+      "ai_languageModel": [
+        [{ "node": "Structured Output Parser", "type": "ai_outputParser", "index": 0 }],
+        [{ "node": "Fallback Output Parser", "type": "ai_outputParser", "index": 0 }]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [{ "node": "Retry Handler", "type": "main", "index": 0 }]
+      ]
+    },
+    "Fallback Output Parser": {
+      "ai_outputParser": [
+        [{ "node": "Retry Handler", "type": "main", "index": 0 }]
+      ]
+    },
+    "Retry Handler": {
+      "main": [
+        [{ "node": "Log Progress", "type": "main", "index": 0 }]
+      ]
+    },
+    "Log Progress": {
+      "main": [
+        [{ "node": "Update Tool", "type": "main", "index": 0 }]
+      ]
+    },
+    "Update Tool": {
+      "main": [
+        [{ "node": "Split in Batches", "type": "main", "index": 0 }]
+      ]
+    },
+    "Update Tool Error": {
+      "main": [
+        [{ "node": "Split in Batches", "type": "main", "index": 0 }]
+      ]
+    },
+    "Generate Summary": {
+      "main": [
+        [{ "node": "Log Summary", "type": "main", "index": 0 }]
+      ]
+    },
+    "Log Summary": {
+      "main": [
+        [{ "node": "Append Summary to Sheet", "type": "main", "index": 0 }],
+        [{ "node": "Send Email Notification", "type": "main", "index": 0 }],
+        [{ "node": "Slack Notification", "type": "main", "index": 0 }]
+      ]
+    },
+    "Error Trigger": {
+      "main": [
+        [{ "node": "Log Error", "type": "main", "index": 0 }]
+      ]
+    },
+    "Log Error": {
+      "main": [
+        [{ "node": "Error Slack Notification", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "={{ $vars.ERROR_WORKFLOW_ID }}",
+    "timezone": "America/New_York",
+    "saveExecutionProgress": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "timeout": 300000,
+    "maxTries": 3
+  },
+  "variables": {
+    "BATCH_SIZE": 5,
+    "RATE_LIMIT_MS": 500,
+    "MAX_RETRIES": 3,
+    "REQUEST_TIMEOUT_MS": 30000
+  },
+  "versionId": "enhanced-v2.0",
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": ""
+  },
+  "id": "enhanced-tool-research",
+  "tags": [
+    { "name": "AI" },
+    { "name": "Research" },
+    { "name": "Parallelization" },
+    { "name": "Enhanced" }
+  ]
+}
